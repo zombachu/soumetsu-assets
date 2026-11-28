@@ -11,7 +11,10 @@
 //    upscales the originals (see upscale.ts), which takes a few seconds a character and downloads
 //    the model the first time. Art is remade when its inputs change, tracked in .inputs.json in
 //    dist/art/wish/.
-// 3. dist/data/cutouts.json, the IDs of the characters with a cutout.
+// 3. ../soumetsu-cdn/art/wish-thumb/<id>.webp, the 1× art shrunk to THUMB_WIDTH for the site's
+//    small cards, made with it. A missing thumbnail is made on its own from the 1× art alone, so
+//    after changing THUMB_WIDTH, delete ../soumetsu-cdn/art/wish-thumb/ to remake them all.
+// 4. dist/data/cutouts.json, the IDs of the characters with a cutout.
 
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -39,6 +42,9 @@ import {
 const QUALITY = 80;
 /** The art's scales: <id>.webp at 1×, <id>@2x.webp at 2×. */
 const SCALES = [1, 2];
+const THUMB_OUT_DIR = join(CDN_DIR, 'art/wish-thumb');
+/** The thumbnails' width in px: half the close-up art's. */
+const THUMB_WIDTH = 178;
 const ICON_SRC_DIR = join(ROOT, 'assets-src/icons');
 const ICON_OUT_DIR = join(CDN_DIR, 'icons');
 const DATA_OUT_DIR = join(ROOT, 'dist/data');
@@ -87,6 +93,7 @@ const masks = await readMasks();
 await mkdir(WISH_OUT_DIR, { recursive: true });
 await mkdir(WISH_2X_OUT_DIR, { recursive: true });
 await mkdir(CUTOUT_OUT_DIR, { recursive: true });
+await mkdir(THUMB_OUT_DIR, { recursive: true });
 await mkdir(DATA_OUT_DIR, { recursive: true });
 const previous: Record<string, string> = existsSync(INPUTS)
     ? JSON.parse(await readFile(INPUTS, 'utf8'))
@@ -96,6 +103,13 @@ const unaligned: string[] = [];
 const uncut: string[] = [];
 const cutouts: string[] = [];
 let artMade = 0;
+let thumbsMade = 0;
+
+const thumbnail = (art: Buffer, file: string) =>
+    sharp(art)
+        .resize({ width: THUMB_WIDTH, withoutEnlargement: true })
+        .webp({ quality: QUALITY })
+        .toFile(file);
 
 for (const s of await wishSources()) {
     const alignment = alignments[s.id];
@@ -112,6 +126,7 @@ for (const s of await wishSources()) {
     const names = SCALES.map((k) => `${s.id}${k === 1 ? '' : `@${k}x`}.webp`);
     const files = SCALES.map((k, i) => join(k === 1 ? WISH_OUT_DIR : WISH_2X_OUT_DIR, names[i]));
     const cutoutFiles = names.map((name) => join(CUTOUT_OUT_DIR, name));
+    const thumbFile = join(THUMB_OUT_DIR, `${s.id}.webp`);
     if (cut) cutouts.push(s.id);
     else for (const file of cutoutFiles) await rm(file, { force: true });
     const key = JSON.stringify([
@@ -126,22 +141,30 @@ for (const s of await wishSources()) {
     ]);
     inputs[s.id] = key;
     const outputs = cut ? [...files, ...cutoutFiles] : files;
-    if (previous[s.id] === key && outputs.every((file) => existsSync(file))) continue;
+    const artUnchanged = previous[s.id] === key && outputs.every((file) => existsSync(file));
+    if (artUnchanged && existsSync(thumbFile)) continue;
 
     const started = performance.now();
-    for (const [i, k] of SCALES.entries()) {
-        const art = await (await wishArt(s, alignment, k)).png().toBuffer();
-        await sharp(art).webp({ quality: QUALITY }).toFile(files[i]);
-        if (!cut) continue;
-        await (await cutout(art, mask, k)).webp({ quality: QUALITY }).toFile(cutoutFiles[i]);
+    if (artUnchanged) {
+        await thumbnail(await (await wishArt(s, alignment, 1)).png().toBuffer(), thumbFile);
+    } else {
+        for (const [i, k] of SCALES.entries()) {
+            const art = await (await wishArt(s, alignment, k)).png().toBuffer();
+            await sharp(art).webp({ quality: QUALITY }).toFile(files[i]);
+            if (k === 1) await thumbnail(art, thumbFile);
+            if (!cut) continue;
+            await (await cutout(art, mask, k)).webp({ quality: QUALITY }).toFile(cutoutFiles[i]);
+        }
+        artMade++;
     }
-    artMade++;
+    thumbsMade++;
     console.log(`${s.id}: ${((performance.now() - started) / 1000).toFixed(1)}s`);
 }
 
 await writeFile(INPUTS, JSON.stringify(inputs, null, 4) + '\n');
 await writeFile(join(DATA_OUT_DIR, 'cutouts.json'), JSON.stringify(cutouts, null, 4) + '\n');
 console.log(`Wish art: ${artMade} made, ${Object.keys(inputs).length - artMade} unchanged`);
+console.log(`Thumbnails: ${thumbsMade} made, ${Object.keys(inputs).length - thumbsMade} unchanged`);
 console.log(`Cutouts: ${cutouts.length}, ${NO_CUTOUT.size} left out (NO_CUTOUT)`);
 if (unaligned.length > 0) {
     console.error(`No alignment for ${unaligned.join(', ')}: run npm run fetch and commit it`);

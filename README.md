@@ -34,8 +34,8 @@ day to reach browsers that have the old one.
 - `assets-src/wish/alignments.json`: where each close-up sits in its splash (see `scripts/wish-art.ts`).
 - `assets-src/wish/<id>/mask.png`, `assets-src/wish/masks.json`: the cutouts' masks, and the framing
   each was cut from.
-- `../soumetsu-cdn/`: what gets uploaded, all of it loaded by the site: `icons/<kind>/<id>.webp`
-  and `art/wish/<id>.webp`.
+- `../soumetsu-cdn/`: what gets uploaded, all of it loaded by the site: `icons/<kind>/<id>.webp`,
+  `art/wish/<id>.webp`, and `art/wish-thumb/<id>.webp`, the same art 178 wide for small cards.
 - `dist/` (ignored): what build makes that the site doesn't load. Each wish art has an `@2x` twin at
   twice the scale in `dist/art/wish/` (`HuTao@2x.webp`). The cutouts and their `@2x` twins are in
   `dist/art/cutout/`, and `dist/data/cutouts.json` lists which characters have one.
