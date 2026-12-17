@@ -48,6 +48,14 @@
         "release": "1.0.0"
     },
     {
+        "id": "Anastasya",
+        "name": "Anastasya",
+        "element": "Cryo",
+        "weaponType": "Bow",
+        "rarity": "Five",
+        "release": "7.3.1"
+    },
+    {
         "id": "AratakiItto",
         "name": "Arataki Itto",
         "element": "Geo",
@@ -190,6 +198,14 @@
         "weaponType": "Sword",
         "rarity": "Four",
         "release": "5.7.1"
+    },
+    {
+        "id": "Danica",
+        "name": "Danica",
+        "element": "Electro",
+        "weaponType": "Claymore",
+        "rarity": "Five",
+        "release": "7.3.1"
     },
     {
         "id": "Dehya",

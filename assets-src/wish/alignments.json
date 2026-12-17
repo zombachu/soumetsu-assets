@@ -41,6 +41,13 @@
         "w": 174,
         "h": 556
     },
+    "Anastasya": {
+        "correlation": 0.966,
+        "x": 920,
+        "y": 146,
+        "w": 142,
+        "h": 454
+    },
     "AratakiItto": {
         "correlation": 0.991,
         "x": 960,
@@ -166,6 +173,13 @@
         "y": 96,
         "w": 156,
         "h": 500
+    },
+    "Danica": {
+        "correlation": 0.988,
+        "x": 1020,
+        "y": 70,
+        "w": 134,
+        "h": 428
     },
     "Dehya": {
         "correlation": 0.936,

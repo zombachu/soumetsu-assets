@@ -2,10 +2,9 @@
 // only what's missing, so rerun it after each game patch:
 // `npm run fetch`
 //
-// 1. assets-src/data/*.json from the wiki's released characters, weapons and artifact sets, every
-//    ID checked against Genshin Optimizer's GOOD key lists, and the icons' originals into
-//    assets-src/icons/<kind>/. The element and weapon-type glyphs never change, so they're in
-//    assets-src/icons/ for good.
+// 1. assets-src/data/*.json from the wiki's released characters, weapons and artifact sets, and
+//    the icons' originals into assets-src/icons/<kind>/. The element and weapon-type glyphs never
+//    change, so they're in assets-src/icons/ for good.
 // 2. The wish art's originals into assets-src/wish/<id>/. The Traveler's splash isn't on the wiki,
 //    so it stays in the repo.
 // 3. Our copies of prydwen's character icons, into assets-src/icons/portraits/<id>.png: the square
@@ -44,8 +43,6 @@ import {
     writeMasks
 } from './wish-art.ts';
 
-const GO_CONSTS =
-    'https://raw.githubusercontent.com/frzyc/genshin-optimizer/master/libs/gi/consts/src';
 const WIKI = 'https://genshin-impact.fandom.com/api.php';
 
 const DATA_DIR = join(ROOT, 'assets-src/data');
@@ -108,19 +105,6 @@ async function fetchOk(url: string): Promise<Response> {
 
 async function json<T>(url: string): Promise<T> {
     return (await fetchOk(url)).json();
-}
-
-// Reads the quoted keys out of `export const <name> = [ ... ] as const` blocks in a GO source file.
-async function goodKeys(file: string, arrayNames: string[]): Promise<Set<string>> {
-    const src = await (await fetchOk(`${GO_CONSTS}/${file}`)).text();
-    const keys = new Set<string>();
-    for (const name of arrayNames) {
-        const start = src.indexOf(`${name} = [`);
-        if (start < 0) throw new Error(`${file}: ${name} not found`);
-        const block = src.slice(start, src.indexOf('] as const', start));
-        for (const [, key] of block.matchAll(/'([A-Za-z0-9]+)'/g)) keys.add(key);
-    }
-    return keys;
 }
 
 /** Each page the wiki has, by the title asked for, following redirects. */
@@ -233,15 +217,13 @@ function parseVersion(title: string, text: string): Version {
     return { number, date, phases };
 }
 
-// A releaseDate is "2021-07-21", or "2025-09-10 11:00:00 GMT+8", in the game's UTC+8.
-function released(date: string | undefined, title: string): boolean {
-    if (date === undefined) throw new Error(`${title}: no release date on the wiki`);
-    const [day, time = '00:00:00'] = date.split(' ');
-    return Date.parse(`${day}T${time}+08:00`) <= Date.now();
+// A version's date is "2021-07-21", in the game's UTC+8.
+function released(version: Version): boolean {
+    return Date.parse(`${version.date}T00:00:00+08:00`) <= Date.now();
 }
 
 // "Staff of Homa" → StaffOfHoma, "Gladiator's Finale" → GladiatorsFinale
-function toGoodKey(name: string): string {
+function toId(name: string): string {
     return name
         .split(/\s+/)
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -314,22 +296,13 @@ const [
     weaponTitles,
     setTitles,
     unreleased,
-    questWeapons,
-    goCharacters,
-    goWeapons,
-    goArtifacts
+    questWeapons
 ] = await Promise.all([
     wikiCategory('Playable Characters'),
     wikiCategory('Weapons'),
     wikiCategory('Artifact Sets'),
     wikiCategory('Unreleased Content'),
-    wikiCategory('Quest-Exclusive Weapons'),
-    goodKeys('character.ts', ['nonTravelerCharacterKeys', 'allTravelerKeys']),
-    goodKeys(
-        'weapon.ts',
-        WEAPON_TYPES.map((t) => `allWeapon${t}Keys`)
-    ),
-    goodKeys('artifact.ts', ['allArtifactSetKeys'])
+    wikiCategory('Quest-Exclusive Weapons')
 ]);
 // Unreleased Content is the beta's weapons, and quests lend variants of weapons of their own.
 const skipped = new Set([...unreleased, ...questWeapons]);
@@ -341,15 +314,8 @@ const characterEntries: Entry[] = [];
 const weaponEntries: Entry[] = [];
 const artifactEntries: Entry[] = [];
 const icons: Download[] = [];
-const notInGood: string[] = [];
 
-// Anything GOOD doesn't know (yet) is left out and listed, in case it's toGoodKey getting a name
-// wrong.
-function add(list: Entry[], entry: Entry, goKeys: Set<string>, kind: string, icon: string) {
-    if (!goKeys.has(entry.id)) {
-        notInGood.push(`${kind} ${entry.id} (${entry.name})`);
-        return;
-    }
+function add(list: Entry[], entry: Entry, kind: string, icon: string) {
     list.push(entry);
     icons.push({ image: icon, file: join(ICON_DIR, kind, entry.id) });
 }
@@ -390,16 +356,16 @@ for (const title of characterTitles) {
     // The Traveler's and the Manekins' own pages have no element, or an adaptive one.
     const element = wikiField(page, 'element');
     if (element === undefined || !ELEMENTS.includes(element)) continue;
-    if (!released(wikiField(page, 'releaseDate'), title)) continue;
     const traveler = page.includes('{{Traveler Infobox');
     const info = traveler ? travelerPage : page;
     const version = versionOf(title, page);
+    if (!released(version)) continue;
     if (version.phases.length === 0) throw new Error(`${title}: no event wishes for its version`);
     const index = version.phases.findIndex((featured) => featured.includes(title));
     let phase = 0;
     if (index === 0) phase = 1;
     if (index > 0 && !releasedOnUpdate(page, version)) phase = index + 1;
-    const id = traveler ? `Traveler${element}` : toGoodKey(title);
+    const id = traveler ? `Traveler${element}` : toId(title);
     const entry = {
         id,
         name: traveler ? `${element} Traveler` : title,
@@ -410,8 +376,8 @@ for (const title of characterTitles) {
     };
     // Every Traveler has Lumine's icon.
     const icon = traveler ? 'Lumine Icon.png' : `${title} Icon.png`;
-    add(characterEntries, entry, goCharacters, 'characters', icon);
-    if (!traveler && goCharacters.has(id)) {
+    add(characterEntries, entry, 'characters', icon);
+    if (!traveler) {
         wish.push({ id, splash: `${title} Wish.png`, closeUp: `${title} Multi Wish.png` });
         profiles.push({ id, name: title });
     }
@@ -421,21 +387,21 @@ for (const title of weaponTitles) {
     const page = pages.get(title);
     // The category also has pages about weapons, and the ores that level them.
     if (page === undefined || !page.includes('{{Weapon Infobox')) continue;
-    if (!released(wikiField(page, 'releaseDate'), title)) continue;
     const version = versionOf(title, page);
+    if (!released(version)) continue;
     const eventWish = wikiField(page, 'obtain')?.includes('Event Wish') === true;
     const onUpdate = releasedOnUpdate(page, version);
     let phase = 0;
     if (eventWish && onUpdate) phase = 1;
     if (eventWish && !onUpdate) phase = 2;
     const entry = {
-        id: toGoodKey(title),
+        id: toId(title),
         name: title,
         type: oneOf(WEAPON_TYPES, wikiField(page, 'type'), title),
         rarity: lookup(STARS, wikiField(page, 'quality'), title),
         release: `${version.number}.${phase}`
     };
-    add(weaponEntries, entry, goWeapons, 'weapons', `Weapon ${title}.png`);
+    add(weaponEntries, entry, 'weapons', `Weapon ${title}.png`);
 }
 
 for (const title of setTitles) {
@@ -448,16 +414,16 @@ for (const title of setTitles) {
         .map(([, stars]) => Number(stars));
     if (drops.length === 0) continue;
     const version = versionOf(title, page);
-    if (!released(version.date, title)) continue;
+    if (!released(version)) continue;
     const entry = {
-        id: toGoodKey(title),
+        id: toId(title),
         name: title,
         rarity: lookup(STARS, String(Math.max(...drops)), title),
         release: `${version.number}.0`
     };
     // Its icon is its flower, or its circlet for the sets that are only circlets.
     const piece = wikiField(page, 'flower') ?? wikiField(page, 'circlet');
-    add(artifactEntries, entry, goArtifacts, 'artifacts', `Item ${piece}.png`);
+    add(artifactEntries, entry, 'artifacts', `Item ${piece}.png`);
 }
 
 for (const kind of ['characters', 'weapons', 'artifacts']) {
@@ -479,10 +445,6 @@ console.log(
 for (const [kind, { added, removed }] of Object.entries(changes)) {
     if (added.length > 0) console.log(`New ${kind}: ${added.join(', ')}`);
     if (removed.length > 0) console.warn(`Removed ${kind}: ${removed.join(', ')}`);
-}
-if (notInGood.length > 0) {
-    console.warn('Left out, not in GOOD (fix toGoodKey if it should be):');
-    for (const key of notInGood) console.warn(`  ${key}`);
 }
 
 // The wish art. A character's files are saved together or not at all, since a folder with only a

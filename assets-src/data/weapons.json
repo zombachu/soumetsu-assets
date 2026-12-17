@@ -203,6 +203,13 @@
         "release": "7.0.0"
     },
     {
+        "id": "BlazingLionfang",
+        "name": "Blazing Lionfang",
+        "type": "Claymore",
+        "rarity": "Four",
+        "release": "7.3.0"
+    },
+    {
         "id": "BloodsoakedRuins",
         "name": "Bloodsoaked Ruins",
         "type": "Polearm",
@@ -1281,6 +1288,13 @@
         "release": "1.0.0"
     },
     {
+        "id": "Silverdawn",
+        "name": "Silverdawn",
+        "type": "Bow",
+        "rarity": "Five",
+        "release": "7.3.1"
+    },
+    {
         "id": "SilverLight",
         "name": "Silver Light",
         "type": "Sword",
@@ -1608,6 +1622,13 @@
         "type": "Catalyst",
         "rarity": "Five",
         "release": "4.1.1"
+    },
+    {
+        "id": "TorrentsOfSpring",
+        "name": "Torrents of Spring",
+        "type": "Claymore",
+        "rarity": "Five",
+        "release": "7.3.1"
     },
     {
         "id": "ToukabouShigure",

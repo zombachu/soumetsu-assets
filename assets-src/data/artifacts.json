@@ -96,6 +96,18 @@
         "release": "2.0.0"
     },
     {
+        "id": "EmpyreanSojourn",
+        "name": "Empyrean Sojourn",
+        "rarity": "Five",
+        "release": "7.3.0"
+    },
+    {
+        "id": "EpochalAdvent",
+        "name": "Epochal Advent",
+        "rarity": "Five",
+        "release": "7.3.0"
+    },
+    {
         "id": "FinaleOfTheDeepGalleries",
         "name": "Finale of the Deep Galleries",
         "rarity": "Five",
